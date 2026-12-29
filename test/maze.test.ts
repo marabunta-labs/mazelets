@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { rings, tiles, type CellKind, type Grid, type Pt } from '../src/lib/grid.ts'
 import { bounds, guessGap, silhouette, type Mask } from '../src/lib/mask.ts'
-import { carve, place, solve, walls } from '../src/lib/maze.ts'
+import { carve, place, route, scatter, solve, walls } from '../src/lib/maze.ts'
 
 const KINDS: CellKind[] = ['square', 'hex', 'triangle']
 
@@ -51,6 +51,18 @@ test('the wanted places are respected', () => {
   const g = tiles('square', { w: 100, h: 100 }, 10), links = carve(g, 0.2, 1)
   const ends = place(g, links, { start: 5, goal: 5 }, { start: { x: 5, y: -10 }, goal: { x: 95, y: 110 } }, false)
   assert.deepEqual([ends.start.cell, ends.goal!.cell], [0, 99])
+})
+
+test('things to collect are on the way and monsters are not', () => {
+  for (const [name, g] of grids) {
+    const links = carve(g, 0.2, 2), ends = place(g, links, { start: g.path, goal: g.path }, { start: null, goal: null }, true)
+    const way = route(g, links, ends), { collect, avoid } = scatter(g, links, ends, 6, 6, 1)
+    assert.equal(new Set([...collect, ...avoid]).size, collect.length + avoid.length, `${name}: two in one cell`)
+    assert.equal(collect.length, Math.min(6, Math.max(0, way.length - 2)), name)
+    assert.ok(collect.every((c) => way.slice(1, -1).includes(c)), name)
+    assert.ok(avoid.every((c) => !way.includes(c) && c !== g.centre), name)
+    assert.equal(avoid.length, Math.min(6, g.cells.filter((_, i) => !way.includes(i) && i !== g.centre).length), name)
+  }
 })
 
 test('same seed, same maze', () => {

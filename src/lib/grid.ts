@@ -182,3 +182,13 @@ export function extent(g: Grid) {
   const x = p.reduce((a, q) => Math.min(a, q.x), Infinity), y = p.reduce((a, q) => Math.min(a, q.y), Infinity)
   return { x, y, w: p.reduce((a, q) => Math.max(a, q.x), -Infinity) - x, h: p.reduce((a, q) => Math.max(a, q.y), -Infinity) - y }
 }
+
+/** Distance from the middle of a cell to its closest side. */
+export function elbowRoom(g: Grid, cell: number) {
+  const { c, sides } = g.cells[cell]
+  return Math.min(...sides.flatMap((s) => s.pts.slice(1).map((b, i) => {
+    const a = s.pts[i], x = b.x - a.x, y = b.y - a.y
+    const t = Math.max(0, Math.min(1, ((c.x - a.x) * x + (c.y - a.y) * y) / (x * x + y * y || 1)))
+    return Math.hypot(a.x + x * t - c.x, a.y + y * t - c.y)
+  })))
+}

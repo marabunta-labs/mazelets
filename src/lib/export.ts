@@ -39,7 +39,8 @@ export async function exportPdf(sheets: Sheet[], name: string) {
         pdf.setDrawColor(i.color).setLineWidth(i.width)
         for (const p of i.paths) pdf.lines(p.slice(1).map((q, k) => [q.x - p[k].x, q.y - p[k].y]), p[0].x, p[0].y)
       } else if (i.t === 'fill') {
-        pdf.setFillColor(i.color).lines(i.pts.slice(1).map((q, k) => [q.x - i.pts[k].x, q.y - i.pts[k].y]), i.pts[0].x, i.pts[0].y, [1, 1], 'F', true)
+        pdf.setFillColor(i.color)
+        for (const p of i.paths) pdf.lines(p.slice(1).map((q, k) => [q.x - p[k].x, q.y - p[k].y]), p[0].x, p[0].y, [1, 1], 'F', true)
       } else if (i.t === 'image') {
         pdf.saveGraphicsState().setGState(pdf.GState({ opacity: i.opacity }))
         pdf.addImage(i.url, 'PNG', i.x, i.y, i.w, i.h, undefined, 'FAST')

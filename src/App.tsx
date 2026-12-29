@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
+import Painter from './components/Painter'
 import { LANGS, useI18n, type Key, type Lang } from './i18n'
 import { exportPdf, exportPng, exportSvg } from './lib/export'
 import { extent, rings, tiles, type CellKind, type Pt } from './lib/grid'
 import { cutout, drawn, fromFile, fromText, trim, type Picture } from './lib/images'
-import { guessGap, silhouette } from './lib/mask'
-import { carve, place } from './lib/maze'
+import { bounds, guessGap, silhouette } from './lib/mask'
+import { carve, place, route, scatter } from './lib/maze'
 import { drawShape, SHAPE_IDS, type ShapeId } from './lib/shapes'
-import { layout, PAPERS, room, toSvg, type Design, type Page, type Paper } from './lib/sheet'
+import { layout, PAPERS, room, toSvg, type Design, type Mark, type Page, type Paper } from './lib/sheet'
 import { track } from './lib/track'
+import { drawWalls, WALL_COLORS, WALL_STYLES, type WallStyle } from './lib/walls'
 
 type Step = 'shape' | 'level' | 'ends' | 'print'
 const STEPS: [Step, Key][] = [['shape', 'stepShape'], ['level', 'stepLevel'], ['ends', 'stepEnds'], ['print', 'stepPrint']]
@@ -16,7 +18,11 @@ const LEVELS: [Key, number][] = [['easy', 8], ['medium', 15], ['hard', 26], ['ex
 const PAIRS = [['🐰', '🥕'], ['🐭', '🧀'], ['🐶', '🦴'], ['🐵', '🍌'], ['🐝', '🌻'], ['🐧', '🐟'], ['🚀', '🌍'], ['🐿️', '🌰']]
 const PREVIEWS = Object.fromEntries(SHAPE_IDS.map((id) => [id, cutout(drawn((g) => drawShape(g, id))).url])) as Record<ShapeId, string>
 
+const SAMPLES = Object.fromEntries(WALL_STYLES.map((s) => [s, toSvg({ w: 40, h: 40, items: drawWalls([[[-4, 9], [12, 9]], [[12, 9], [28, 9]], [[28, 9], [28, 24]], [[28, 24], [28, 44]], [[-4, 31], [12, 31]]].map((l) => l.map(([x, y]) => ({ x, y }))), s, s === 'line' ? 2 : 9, WALL_COLORS[s]) })])) as Record<WallStyle, string>
+
 type End = 'start' | 'goal'
+type Kind = 'collect' | 'avoid'
+const THINGS: Record<Kind, string[]> = { collect: ['⭐', '💎', '🍎', '🔑', '🍓', '🐚'], avoid: ['👻', '🐉', '🕷️', '🦈', '👾', '🐺'] }
 type Shape = (typeof CLASSIC)[number][0] | ShapeId | 'own'
 const isDrawing = (s: Shape): s is ShapeId => (SHAPE_IDS as string[]).includes(s)
 
@@ -48,6 +54,7 @@ export default function App() {
   const [across, setAcross] = useState(15)
   const [branching, setBranching] = useState(0.15)
   const [seed, setSeed] = useState(1)
+  const [style, setStyle] = useState<WallStyle>('line')
   const [wall, setWall] = useState(0.8)
   const [color, setColor] = useState('#111827')
   const [pictures, setPictures] = useState<Record<End, Picture | null>>({ start: null, goal: null })
@@ -55,6 +62,10 @@ export default function App() {
   const [middle, setMiddle] = useState(true)
   // where the user dropped each end, as a fraction of the maze; null lets the app choose
   const [want, setWant] = useState<Record<End, Pt | null>>({ start: null, goal: null })
+  const [things, setThings] = useState<Record<Kind, { picture: Picture | null; n: number }>>({ collect: { picture: null, n: 0 }, avoid: { picture: null, n: 0 } })
+  const [spread, setSpread] = useState(1)
+  const [moved, setMoved] = useState<{ base: unknown; cells: Record<string, number> }>({ base: null, cells: {} })
+  const [painting, setPainting] = useState(false)
   const [page, setPage] = useState<Page>({ paper: 'a4', landscape: false, margin: 12, title: '', text: '' })
   const [withSolution, setWithSolution] = useState(true)
   const [solved, setSolved] = useState(false)
@@ -64,7 +75,7 @@ export default function App() {
   const source = useMemo(() => (shape === 'own' ? own : isDrawing(shape) ? drawn((g) => drawShape(g, shape)) : null), [shape, own])
   const mask = useMemo(() => source && silhouette(source, cut.tolerance, cut.gap), [source, cut])
   const seen = behind > 0
-  const back = useMemo(() => (seen && source && mask ? cutout(source, mask.on) : null), [source, mask, seen])
+  const back = useMemo(() => (seen && source && mask ? { picture: cutout(source, mask.on), box: bounds(mask) } : null), [source, mask, seen])
   const area = room(page)
   // the whole page is for the maze plus the pictures above and below it
   const ends = (pictures.start ? markSize : 0.05) + (pictures.goal ? markSize : 0.05)
@@ -78,7 +89,7 @@ export default function App() {
   const links = useMemo(() => (enough ? carve(grid, branching, seed) : null), [grid, enough, branching, seed])
   const inMiddle = shape === 'round' && middle
 
-  const design = useMemo((): Design | null => {
+  const base = useMemo(() => {
     if (!grid || !links) return null
     const box = extent(grid), span = Math.max(box.w, box.h)
     const radius = (end: End) => (pictures[end] ? (span * markSize) / 2 : Math.max(grid.path * 0.7, span * 0.022))
@@ -87,14 +98,20 @@ export default function App() {
     const corner = shape === 'page' ? { start: { x: r.start / span, y: -r.start / span }, goal: { x: (box.w - r.goal) / span, y: (box.h + r.goal) / span } } : null
     const real = (p: Pt | null | undefined) => (p ? { x: box.x + p.x * span, y: box.y + p.y * span } : null)
     const ends = place(grid, links, r, { start: real(want.start ?? corner?.start), goal: real(want.goal ?? corner?.goal) }, inMiddle)
-    return { grid, links, ends, r, ...pictures, back: back && { picture: back, opacity: behind }, wall, color, page }
-  }, [grid, links, shape, pictures, markSize, want, inMiddle, back, behind, wall, color, page])
+    return { grid, links, ends, r, ...pictures }
+  }, [grid, links, shape, pictures, markSize, want, inMiddle])
+  const { collect, avoid } = things
+  const spots = useMemo(() => base && scatter(base.grid, base.links, base.ends, collect.picture ? collect.n : 0, avoid.picture ? avoid.n : 0, spread), [base, collect, avoid, spread])
+  // what was dragged by hand only counts while the rest stays the same
+  const placed = useMemo(() => (['collect', 'avoid'] as Kind[]).flatMap((kind) => (spots?.[kind] ?? []).map((cell, i) => ({ kind, id: `${kind}${i}`, cell: (moved.base === spots ? moved.cells[`${kind}${i}`] : null) ?? cell, picture: things[kind].picture! }))), [spots, moved, things])
+  const blocked = useMemo(() => { const way = base && new Set(route(base.grid, base.links, base.ends)); return placed.some((p) => p.kind === 'avoid' && way?.has(p.cell)) }, [base, placed])
+  const design = useMemo((): Design | null => base && { ...base, back: back && { ...back, opacity: behind }, things: placed, style, wall, color, page }, [base, back, behind, placed, style, wall, color, page])
   const sheet = useMemo(() => design && layout(design, solved), [design, solved])
   const svg = useMemo(() => sheet && toSvg(sheet), [sheet])
-  const pathMm = sheet && grid ? grid.path * sheet.scale : 0
+  const pathMm = sheet?.free ?? 0
 
   // ---------- changes ----------
-  const go = (s: Step) => { setStep(s); scrollTo(0, 0) }
+  const go = (s: Step) => { setStep(s); setPainting(false); scrollTo(0, 0) }
   const pick = (s: Shape, drawing = own) => {
     setShape(s)
     setCut({ tolerance: 40, gap: s === 'own' && drawing ? guessGap(drawing, 40) : 0 })
@@ -109,11 +126,37 @@ export default function App() {
     if (!f) return
     try { setPicture(end, trim(await fromFile(f, 800))); setStatus('') } catch { setStatus(t('readErr')) }
   }
-  const drag = (end: End) => (e: React.PointerEvent<HTMLElement>) => {
-    if (!sheet || !grid || !e.currentTarget.hasPointerCapture(e.pointerId)) return
-    const r = e.currentTarget.parentElement!.getBoundingClientRect(), box = extent(grid), span = Math.max(box.w, box.h)
-    const x = (((e.clientX - r.left) / r.width) * sheet.w - sheet.dx) / sheet.scale, y = (((e.clientY - r.top) / r.height) * sheet.h - sheet.dy) / sheet.scale
-    setWant((w) => ({ ...w, [end]: { x: (x - box.x) / span, y: (y - box.y) / span } }))
+  const openThing = async (kind: Kind, f?: File) => {
+    if (!f) return
+    try { setThing(kind, trim(await fromFile(f, 400))); setStatus('') } catch { setStatus(t('readErr')) }
+  }
+  const setThing = (kind: Kind, picture: Picture) => setThings((x) => ({ ...x, [kind]: { picture, n: x[kind].n || 5 } }))
+  const moveEnd = (end: End) => (p: Pt) => {
+    const box = extent(grid!), span = Math.max(box.w, box.h)
+    setWant((w) => ({ ...w, [end]: { x: (p.x - box.x) / span, y: (p.y - box.y) / span } }))
+  }
+  const moveThing = (id: string) => (p: Pt) => {
+    const far = (i: number) => Math.hypot(grid!.cells[i].c.x - p.x, grid!.cells[i].c.y - p.y)
+    const cell = grid!.cells.reduce((best, _, i) => (far(i) < far(best) ? i : best), 0)
+    if (cell === grid!.centre || placed.some((o) => o.cell === cell)) return
+    setMoved((m) => ({ base: spots, cells: { ...(m.base === spots ? m.cells : {}), [id]: cell } }))
+  }
+  /** Something on the sheet that can be dragged; `onMove` gets the place in maze units. */
+  const handle = (key: string, title: string, m: Mark, least: number, onMove: (p: Pt) => void) => (
+    <div key={key} className={step === 'ends' ? 'handle shown' : 'handle'} title={title}
+      style={{ left: `${(m.x / sheet!.w) * 100}%`, top: `${(m.y / sheet!.h) * 100}%`, width: `${(Math.max(m.r * 2, least) / sheet!.w) * 100}%` }}
+      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId) }}
+      onPointerMove={(e) => {
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+        const r = e.currentTarget.parentElement!.getBoundingClientRect()
+        onMove({ x: (((e.clientX - r.left) / r.width) * sheet!.w - sheet!.dx) / sheet!.scale, y: (((e.clientY - r.top) / r.height) * sheet!.h - sheet!.dy) / sheet!.scale })
+      }} />
+  )
+  const painted = (d: ImageData, colours: boolean) => {
+    setOwn(d)
+    pick('own', d)
+    if (colours && !behind) setBehind(0.6) // what was painted in colour is meant to be seen
+    setPainting(false)
   }
 
   const save = async (type: 'pdf' | 'png' | 'svg') => {
@@ -124,7 +167,7 @@ export default function App() {
     try {
       if (type === 'pdf') await exportPdf(sheets, name)
       else for (const [i, s] of sheets.entries()) await (type === 'png' ? exportPng : exportSvg)(s, i ? `${name}-solution` : name)
-      track(`export_${type}`, { shape, across })
+      track(`export_${type}`, { shape, across, walls: style })
       setStatus('')
     } catch {
       setStatus(t('exportErr'))
@@ -154,6 +197,7 @@ export default function App() {
                 <b>{t('upload')}</b><span>{t('uploadSub')}</span>
                 <input type="file" accept="image/*" onChange={(e) => { void openDrawing(e.target.files?.[0]); e.target.value = '' }} />
               </label>
+              <button onClick={() => { setPainting(true); scrollTo(0, 0) }}>🖌️ {t('paint')}</button>
               {shape === 'own' && (
                 <>
                   <Slider label={t('tolerance')} value={cut.tolerance} min={5} max={160} step={5} onChange={(tolerance) => setCut({ ...cut, tolerance })} />
@@ -161,7 +205,7 @@ export default function App() {
                   <p className="hint">{t('ownHint')}</p>
                 </>
               )}
-              {source && <Slider label={t('backdrop')} value={behind} min={0} max={0.6} step={0.05} show={`${Math.round(behind * 100)}%`} onChange={setBehind} />}
+              {source && <Slider label={t('backdrop')} value={behind} min={0} max={1} step={0.05} show={`${Math.round(behind * 100)}%`} onChange={setBehind} />}
               <h2>{t('drawings')}</h2>
               <div className="tiles">
                 {own && <button className={shape === 'own' ? 'on' : ''} aria-pressed={shape === 'own'} onClick={() => pick('own')}><span className="mine">＋</span>{t('picture')}</button>}
@@ -182,7 +226,13 @@ export default function App() {
               {pathMm > 0 && <p className={pathMm < 2.5 ? 'err' : 'hint'}>{t('pathMm', { mm: pathMm.toLocaleString(lang, { maximumFractionDigits: 1 }) })}{pathMm < 2.5 && ` ${t('pathThin')}`}</p>}
               <Slider label={t('branching')} value={branching} min={0} max={1} step={0.05} show={t(branching < 0.5 ? 'few' : 'many')} onChange={setBranching} />
               {shape !== 'round' && <Seg label={t('cells')} value={kind} options={[['square', t('cellSquare')], ['hex', t('cellHex')], ['triangle', t('cellTriangle')]]} onChange={setKind} />}
-              <Slider label={t('wall')} value={wall} min={0.2} max={3} step={0.1} show={`${wall.toLocaleString(lang)} mm`} onChange={setWall} />
+              <div className="row" role="group" aria-label={t('style')}>
+                <span>{t('style')}</span>
+                <div className="tiles">
+                  {WALL_STYLES.map((s) => <button key={s} className={style === s ? 'on' : ''} aria-pressed={style === s} onClick={() => { setStyle(s); setColor(WALL_COLORS[s]) }}><span className="sample" dangerouslySetInnerHTML={{ __html: SAMPLES[s] }} />{t(s)}</button>)}
+                </div>
+              </div>
+              <Slider label={t('wall')} value={wall} min={0.2} max={3} step={0.1} show={`${(sheet?.wall ?? wall).toLocaleString(lang, { maximumFractionDigits: 1 })} mm`} onChange={setWall} />
               <label className="check"><input type="color" value={color} onChange={(e) => setColor(e.target.value)} />{t('color')}</label>
             </>
           )}
@@ -206,6 +256,18 @@ export default function App() {
               {shape === 'round' && <label className="check"><input type="checkbox" checked={middle} onChange={(e) => setMiddle(e.target.checked)} />{t('middle')}</label>}
               <p className="hint">{t('dragHint')}</p>
               {(want.start || want.goal) && <button onClick={() => setWant({ start: null, goal: null })}>{t('auto')}</button>}
+              {(['collect', 'avoid'] as Kind[]).map((kind) => (
+                <fieldset key={kind} className="things">
+                  <legend>{t(kind)}</legend>
+                  <div className="pairs">{THINGS[kind].map((e) => <button key={e} onClick={() => setThing(kind, fromText(e))}>{e}</button>)}</div>
+                  <input type="text" maxLength={12} placeholder={t('emoji')} aria-label={`${t(kind)}: ${t('emoji')}`} onChange={(e) => { const v = e.target.value.trim(); if (v) setThing(kind, fromText(v)) }} />
+                  <label className="btn">{t('picture')}<input type="file" accept="image/*" onChange={(e) => { void openThing(kind, e.target.files?.[0]); e.target.value = '' }} /></label>
+                  {things[kind].picture && <Slider label={t('howMany')} value={things[kind].n} min={0} max={20} step={1} show={String(things[kind].n)} onChange={(n) => setThings({ ...things, [kind]: { ...things[kind], n } })} />}
+                </fieldset>
+              ))}
+              {blocked && <p className="err" role="alert">{t('blocked')}</p>}
+              <p className="hint">{t('thingsHint')}</p>
+              {placed.length > 0 && <button onClick={() => setSpread((s) => s + 1)}>{t('spread')}</button>}
             </>
           )}
 
@@ -239,21 +301,23 @@ export default function App() {
         </aside>
 
         <main className="work" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void openDrawing(e.dataTransfer.files[0]) }}>
-          <div className="bar">
-            <button disabled={!design} onClick={() => setSeed((s) => s + 1)}>↻ {t('again')}</button>
-            <label className="check"><input type="checkbox" checked={solved} onChange={(e) => setSolved(e.target.checked)} />{t('showSolution')}</label>
-          </div>
-          {problem && <p className="problem" role="alert">{problem}</p>}
-          {sheet && svg && (
-            <div className="paper" style={{ aspectRatio: `${sheet.w} / ${sheet.h}`, '--ratio': sheet.w / sheet.h } as React.CSSProperties}>
-              <div className="ink" dangerouslySetInnerHTML={{ __html: svg }} />
-              {(['start', 'goal'] as End[]).filter((end) => end === 'start' || !inMiddle).map((end) => {
-                const m = sheet.marks[end], d = Math.max(m.r * 2, 9) // big enough for a finger
-                return <div key={end} className={step === 'ends' ? 'handle shown' : 'handle'} title={t(end)}
-                  style={{ left: `${(m.x / sheet.w) * 100}%`, top: `${(m.y / sheet.h) * 100}%`, width: `${(d / sheet.w) * 100}%` }}
-                  onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={drag(end)} />
-              })}
-            </div>
+          {painting ? <Painter t={t} from={source} onCancel={() => setPainting(false)} onDone={painted} /> : (
+            <>
+              <div className="bar">
+                <button disabled={!design} onClick={() => setSeed((s) => s + 1)}>↻ {t('again')}</button>
+                <label className="check"><input type="checkbox" checked={solved} onChange={(e) => setSolved(e.target.checked)} />{t('showSolution')}</label>
+              </div>
+              {problem && <p className="problem" role="alert">{problem}</p>}
+              {sheet && svg && (
+                <div className="paper" style={{ aspectRatio: `${sheet.w} / ${sheet.h}`, '--ratio': sheet.w / sheet.h } as React.CSSProperties}>
+                  <div className="ink" dangerouslySetInnerHTML={{ __html: svg }} />
+                  {/* at least 9 mm, big enough for a finger */}
+                  {handle('start', t('start'), sheet.marks.start, 9, moveEnd('start'))}
+                  {!inMiddle && handle('goal', t('goal'), sheet.marks.goal, 9, moveEnd('goal'))}
+                  {placed.map((p, i) => handle(p.id, t(p.kind), sheet.things[i], 0, moveThing(p.id)))}
+                </div>
+              )}
+            </>
           )}
         </main>
       </div>

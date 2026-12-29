@@ -30,6 +30,7 @@ const en = {
   readErr: 'That picture could not be read.',
   noShape: 'The drawing cannot be told from its background. Try “Background to remove” or a picture with a plain background.',
   tooFew: 'There is not enough room for a maze: raise the paths across.',
+  style: 'Walls made of', line: 'Line', brick: 'Bricks', mountain: 'Mountains', crack: 'Cracks', plant: 'Plants', collect: 'Things to collect', avoid: 'Monsters to avoid', howMany: 'How many', thingsHint: 'What you collect goes on the right way, and the monsters on the wrong ones. You can drag them to any place in the maze.', spread: 'Spread them again', blocked: 'A monster is blocking the right way.', paint: 'Draw or paint the shape', paintHint: 'Paint the whole shape or just its outline: the maze fills the inside.', brush: 'Brush', eraser: 'Eraser', brushSize: 'Brush size', brushColor: 'Brush colour', undo: 'Undo', clear: 'Clear', cancel: 'Cancel', done: 'Make the maze',
   kofiText: 'Buy me a coffee', privacyLink: 'Privacy',
 }
 
@@ -66,6 +67,7 @@ const es: Dict = {
   readErr: 'No se pudo leer esa imagen.',
   noShape: 'El dibujo no se distingue del fondo. Prueba con «Fondo que se quita» o con una imagen de fondo liso.',
   tooFew: 'No cabe un laberinto: sube los caminos a lo ancho.',
+  style: 'Paredes de', line: 'Línea', brick: 'Ladrillos', mountain: 'Montañas', crack: 'Grietas', plant: 'Plantas', collect: 'Cosas que recoger', avoid: 'Monstruos que evitar', howMany: 'Cuántos', thingsHint: 'Lo que se recoge está en el camino bueno, y los monstruos en los malos. Puedes arrastrarlos a cualquier sitio del laberinto.', spread: 'Repartir de nuevo', blocked: 'Un monstruo corta el camino bueno.', paint: 'Dibujar o pintar la forma', paintHint: 'Pinta la forma entera o solo el contorno: el laberinto rellena el interior.', brush: 'Pincel', eraser: 'Goma', brushSize: 'Tamaño del pincel', brushColor: 'Color del pincel', undo: 'Deshacer', clear: 'Borrar todo', cancel: 'Cancelar', done: 'Hacer el laberinto',
   kofiText: 'Invítame a un café', privacyLink: 'Privacidad',
 }
 
@@ -99,6 +101,7 @@ const fr: Dict = {
   readErr: 'Impossible de lire cette image.',
   noShape: 'Le dessin ne se distingue pas du fond. Essaie « Fond à enlever » ou une image sur fond uni.',
   tooFew: 'Pas assez de place pour un labyrinthe : augmente les chemins en largeur.',
+  style: 'Murs en', line: 'Ligne', brick: 'Briques', mountain: 'Montagnes', crack: 'Fissures', plant: 'Plantes', collect: 'Choses à ramasser', avoid: 'Monstres à éviter', howMany: 'Combien', thingsHint: 'Ce qu’on ramasse est sur le bon chemin, et les monstres sur les mauvais. Tu peux les faire glisser n’importe où dans le labyrinthe.', spread: 'Répartir à nouveau', blocked: 'Un monstre bloque le bon chemin.', paint: 'Dessiner ou peindre la forme', paintHint: 'Peins toute la forme ou seulement son contour : le labyrinthe remplit l’intérieur.', brush: 'Pinceau', eraser: 'Gomme', brushSize: 'Taille du pinceau', brushColor: 'Couleur du pinceau', undo: 'Annuler', clear: 'Tout effacer', cancel: 'Fermer', done: 'Faire le labyrinthe',
   kofiText: 'Offre-moi un café', privacyLink: 'Confidentialité',
 }
 
@@ -132,6 +135,7 @@ const de: Dict = {
   readErr: 'Dieses Bild konnte nicht gelesen werden.',
   noShape: 'Die Zeichnung hebt sich nicht vom Hintergrund ab. Probiere „Hintergrund entfernen“ oder ein Bild mit einfarbigem Hintergrund.',
   tooFew: 'Zu wenig Platz für ein Labyrinth: Erhöhe die Wege nebeneinander.',
+  style: 'Wände aus', line: 'Linie', brick: 'Ziegel', mountain: 'Berge', crack: 'Risse', plant: 'Pflanzen', collect: 'Dinge zum Einsammeln', avoid: 'Monster zum Ausweichen', howMany: 'Wie viele', thingsHint: 'Was man einsammelt, liegt auf dem richtigen Weg, die Monster auf den falschen. Du kannst alles an jede Stelle im Labyrinth ziehen.', spread: 'Neu verteilen', blocked: 'Ein Monster versperrt den richtigen Weg.', paint: 'Form zeichnen oder malen', paintHint: 'Male die ganze Form oder nur ihren Umriss: Das Labyrinth füllt das Innere.', brush: 'Pinsel', eraser: 'Radierer', brushSize: 'Pinselgröße', brushColor: 'Pinselfarbe', undo: 'Rückgängig', clear: 'Alles löschen', cancel: 'Abbrechen', done: 'Labyrinth erstellen',
   kofiText: 'Spendier mir einen Kaffee', privacyLink: 'Datenschutz',
 }
 
@@ -165,6 +169,7 @@ const pt: Dict = {
   readErr: 'Não foi possível ler essa imagem.',
   noShape: 'O desenho não se distingue do fundo. Experimenta «Fundo a remover» ou uma imagem com fundo liso.',
   tooFew: 'Não cabe um labirinto: aumenta os caminhos na largura.',
+  style: 'Paredes de', line: 'Linha', brick: 'Tijolos', mountain: 'Montanhas', crack: 'Fendas', plant: 'Plantas', collect: 'Coisas para apanhar', avoid: 'Monstros a evitar', howMany: 'Quantos', thingsHint: 'O que se apanha está no caminho certo, e os monstros nos errados. Podes arrastá-los para qualquer sítio do labirinto.', spread: 'Espalhar de novo', blocked: 'Um monstro corta o caminho certo.', paint: 'Desenhar ou pintar a forma', paintHint: 'Pinta a forma inteira ou só o contorno: o labirinto preenche o interior.', brush: 'Pincel', eraser: 'Borracha', brushSize: 'Tamanho do pincel', brushColor: 'Cor do pincel', undo: 'Desfazer', clear: 'Apagar tudo', cancel: 'Cancelar', done: 'Fazer o labirinto',
   kofiText: 'Paga-me um café', privacyLink: 'Privacidade',
 }
 

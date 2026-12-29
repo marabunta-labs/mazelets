@@ -1,4 +1,4 @@
-import type { Grid, Pt } from './grid.ts'
+import { elbowRoom, type Grid, type Pt } from './grid.ts'
 import { rng } from './random.ts'
 
 /** Which cells are open to each other. There is exactly one route between any two. */
@@ -84,16 +84,48 @@ export function place(g: Grid, links: Links, r: { start: number; goal: number },
   return { start, goal }
 }
 
-/** The way through, going by the middle of every passage so that it never touches a wall. */
-export function solve(g: Grid, links: Links, ends: Ends): Pt[] {
+/** Cells on the way from the start to the goal, both included. */
+export function route(g: Grid, links: Links, ends: Ends): number[] {
   const last = ends.goal ? ends.goal.cell : g.centre
   const { prev } = walk(links, last)
-  const line = [ends.start.at, g.cells[ends.start.cell].c]
-  for (let a = ends.start.cell; a !== last; a = prev[a]) {
-    line.push(midpoint(g.cells[a].sides.find((s) => s.to === prev[a])!.pts), g.cells[prev[a]].c)
-  }
+  const way = [ends.start.cell]
+  while (way[way.length - 1] !== last) way.push(prev[way[way.length - 1]])
+  return way
+}
+
+/** The way through, going by the middle of every passage so that it never touches a wall. */
+export function solve(g: Grid, links: Links, ends: Ends): Pt[] {
+  const way = route(g, links, ends)
+  const line = [ends.start.at]
+  way.forEach((a, i) => {
+    if (i) line.push(midpoint(g.cells[a].sides.find((s) => s.to === way[i - 1])!.pts))
+    line.push(g.cells[a].c)
+  })
   if (ends.goal) line.push(ends.goal.at)
   return line
+}
+
+/** Cells for things to collect (spread along the right way) and to avoid (on wrong turns, dead ends first), leaving narrow cells for last. */
+export function scatter(g: Grid, links: Links, ends: Ends, collect: number, avoid: number, seed: number) {
+  const rand = rng(seed)
+  const way = route(g, links, ends), on = new Set(way)
+  const roomy = g.cells.map((_, i) => elbowRoom(g, i) >= g.path * 0.42)
+  const between = way.slice(1, -1), wide = between.filter((i) => roomy[i])
+  const inner = wide.length >= collect ? wide : between
+  const n = Math.min(collect, inner.length)
+  // one in each of n stretches
+  const from = (i: number) => Math.floor((i * inner.length) / n)
+  const good = Array.from({ length: n }, (_, i) => inner[from(i) + Math.floor(rand() * (from(i + 1) - from(i)))])
+  const off = g.cells.map((_, i) => i).filter((i) => !on.has(i) && i !== g.centre)
+  const bad: number[] = []
+  const deadEnd = (i: number) => links[i].size === 1
+  for (const pool of [off.filter((i) => roomy[i] && deadEnd(i)), off.filter((i) => roomy[i] && !deadEnd(i)), off.filter((i) => !roomy[i])]) while (pool.length && bad.length < avoid) {
+    // out of a few at random, the one farthest from the rest
+    const room = (i: number) => Math.min(Infinity, ...bad.map((b) => gap(g.cells[b].c, g.cells[i].c)))
+    const picks = Array.from({ length: 6 }, () => Math.floor(rand() * pool.length))
+    bad.push(pool.splice(picks.reduce((a, b) => (room(pool[b]) > room(pool[a]) ? b : a)), 1)[0])
+  }
+  return { collect: good, avoid: bad }
 }
 
 /** Every wall once, leaving the doors open. */

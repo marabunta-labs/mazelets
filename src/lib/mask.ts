@@ -86,7 +86,7 @@ export function silhouette(img: { width: number; height: number; data: Uint8Clam
 export function guessGap(img: Parameters<typeof silhouette>[0], tolerance: number) {
   const area = (gap: number) => silhouette(img, tolerance, gap)?.on.reduce((a, b) => a + b, 0) ?? 0
   const full = area(24)
-  return [0, 4, 8, 16].find((gap) => area(gap) >= full * 0.6) ?? 24
+  return [0, 4, 8, 16].find((gap) => area(gap) >= full * 0.85) ?? 24
 }
 
 export const has = (m: Mask, x: number, y: number) => x >= 0 && y >= 0 && x < m.w && y < m.h && m.on[Math.floor(y) * m.w + Math.floor(x)] === 1
