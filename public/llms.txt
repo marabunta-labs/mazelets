@@ -1,0 +1,10 @@
+# Mazelets
+
+> Turn any drawing into a printable maze. Pick a shape, the difficulty and your own characters, and download PDF, PNG or SVG with the solution. Free, no account.
+
+## Pages
+- [Mazelets: printable maze maker from any drawing](https://mazelets.vercel.app/): Turn any drawing into a printable maze. Pick a shape, the difficulty and your own characters, and download PDF, PNG or SVG with the solution. Free, no account.
+- [Privacy policy](https://mazelets.vercel.app/privacy.html): how pictures and data are handled.
+
+## About
+- [Marabunta Labs](https://marabunta-labs.vercel.app/): the lab that builds Mazelets and other free tools.
