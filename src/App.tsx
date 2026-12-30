@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import More from './components/More'
 import Painter from './components/Painter'
 import { LANGS, useI18n, type Key, type Lang } from './i18n'
 import { exportPdf, exportPng, exportSvg } from './lib/export'
@@ -70,6 +71,7 @@ export default function App() {
   const [withSolution, setWithSolution] = useState(true)
   const [solved, setSolved] = useState(false)
   const [status, setStatus] = useState('')
+  const [saved, setSaved] = useState(false)
 
   // ---------- from the drawing to the sheet ----------
   const source = useMemo(() => (shape === 'own' ? own : isDrawing(shape) ? drawn((g) => drawShape(g, shape)) : null), [shape, own])
@@ -111,7 +113,7 @@ export default function App() {
   const pathMm = sheet?.free ?? 0
 
   // ---------- changes ----------
-  const go = (s: Step) => { setStep(s); setPainting(false); scrollTo(0, 0) }
+  const go = (s: Step) => { setStep(s); setPainting(false); setSaved(false); scrollTo(0, 0) }
   const pick = (s: Shape, drawing = own) => {
     setShape(s)
     setCut({ tolerance: 40, gap: s === 'own' && drawing ? guessGap(drawing, 40) : 0 })
@@ -169,6 +171,7 @@ export default function App() {
       else for (const [i, s] of sheets.entries()) await (type === 'png' ? exportPng : exportSvg)(s, i ? `${name}-solution` : name)
       track(`export_${type}`, { shape, across, walls: style })
       setStatus('')
+      setSaved(true)
     } catch {
       setStatus(t('exportErr'))
     }
@@ -293,8 +296,10 @@ export default function App() {
           )}
 
           {status && <p className="busy" role="status">{status}</p>}
+          {saved && <More here="mazelets" lang={lang} place="saved" />}
           {next && <button className="primary" onClick={() => go(next[0])}>{t('next')}: {t(next[1])} →</button>}
           <footer>
+            {!saved && <More here="mazelets" lang={lang} place="foot" />}
             <small><a href="https://ko-fi.com/marabunta" target="_blank" rel="noopener noreferrer"
               onClick={() => track('kofi_click', { project: 'mazelets', link_url: 'https://ko-fi.com/marabunta' })}>{t('kofiText')}</a> · <a href="https://marabunta-labs.vercel.app">Marabunta Labs</a> · <a href="/privacy.html">{t('privacyLink')}</a></small>
           </footer>
