@@ -12,7 +12,7 @@ import { layout, PAPERS, room, toSvg, type Design, type Mark, type Page, type Pa
 import { track } from './lib/track'
 import { drawWalls, WALL_COLORS, WALL_STYLES, type WallStyle } from './lib/walls'
 
-type Step = 'shape' | 'level' | 'ends' | 'print'
+type Step = 'shape' | 'level' | 'ends' | 'print' | 'more'
 const STEPS: [Step, Key][] = [['shape', 'stepShape'], ['level', 'stepLevel'], ['ends', 'stepEnds'], ['print', 'stepPrint']]
 const CLASSIC: ['page' | 'squareShape' | 'round', string][] = [['page', 'M8 4h32v40H8z'], ['squareShape', 'M6 6h36v36H6z'], ['round', 'M24 5a19 19 0 1 0 .01 0z']]
 const LEVELS: [Key, number][] = [['easy', 8], ['medium', 15], ['hard', 26], ['expert', 42]]
@@ -71,7 +71,6 @@ export default function App() {
   const [withSolution, setWithSolution] = useState(true)
   const [solved, setSolved] = useState(false)
   const [status, setStatus] = useState('')
-  const [saved, setSaved] = useState(false)
 
   // ---------- from the drawing to the sheet ----------
   const source = useMemo(() => (shape === 'own' ? own : isDrawing(shape) ? drawn((g) => drawShape(g, shape)) : null), [shape, own])
@@ -113,7 +112,7 @@ export default function App() {
   const pathMm = sheet?.free ?? 0
 
   // ---------- changes ----------
-  const go = (s: Step) => { setStep(s); setPainting(false); setSaved(false); scrollTo(0, 0) }
+  const go = (s: Step) => { setStep(s); setPainting(false); scrollTo(0, 0) }
   const pick = (s: Shape, drawing = own) => {
     setShape(s)
     setCut({ tolerance: 40, gap: s === 'own' && drawing ? guessGap(drawing, 40) : 0 })
@@ -171,7 +170,6 @@ export default function App() {
       else for (const [i, s] of sheets.entries()) await (type === 'png' ? exportPng : exportSvg)(s, i ? `${name}-solution` : name)
       track(`export_${type}`, { shape, across, walls: style })
       setStatus('')
-      setSaved(true)
     } catch {
       setStatus(t('exportErr'))
     }
@@ -186,12 +184,14 @@ export default function App() {
         <strong className="logo"><img src="/logo.svg" alt="" width="30" height="30" />Mazelets</strong>
         <nav>{STEPS.map(([s, key]) => <button key={s} className={step === s ? 'on' : ''} aria-current={step === s ? 'step' : undefined} onClick={() => go(s)}>{t(key)}</button>)}</nav>
         <span className="spacer" />
+        <button className={step === 'more' ? 'on' : ''} onClick={() => go('more')}>{t('moreTab')}</button>
         <select className="lang" aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
           {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
         </select>
       </header>
 
-      <div className="body">
+      {step === 'more' && <main className="others"><More here="mazelets" lang={lang} place="home" /></main>}
+      <div className="body" hidden={step === 'more'}>
         <aside>
           {step === 'shape' && (
             <>
@@ -296,13 +296,7 @@ export default function App() {
           )}
 
           {status && <p className="busy" role="status">{status}</p>}
-          {saved && <More here="mazelets" lang={lang} place="saved" />}
           {next && <button className="primary" onClick={() => go(next[0])}>{t('next')}: {t(next[1])} →</button>}
-          <footer>
-            {!saved && <More here="mazelets" lang={lang} place="foot" />}
-            <small><a href="https://ko-fi.com/marabunta" target="_blank" rel="noopener noreferrer"
-              onClick={() => track('kofi_click', { project: 'mazelets', link_url: 'https://ko-fi.com/marabunta' })}>{t('kofiText')}</a> · <a href="https://marabunta-labs.vercel.app">Marabunta Labs</a> · <a href="/privacy.html">{t('privacyLink')}</a></small>
-          </footer>
         </aside>
 
         <main className="work" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void openDrawing(e.dataTransfer.files[0]) }}>
@@ -326,6 +320,10 @@ export default function App() {
           )}
         </main>
       </div>
+      <footer>
+        <small><a href="https://ko-fi.com/marabunta" target="_blank" rel="noopener noreferrer"
+          onClick={() => track('kofi_click', { project: 'mazelets', link_url: 'https://ko-fi.com/marabunta' })}>{t('kofiText')}</a> · <a href="https://marabunta-labs.vercel.app">Marabunta Labs</a> · <a href="/privacy.html">{t('privacyLink')}</a></small>
+      </footer>
     </div>
   )
 }
